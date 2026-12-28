@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daftar Tugas</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef2f1; --card: #ffffff; --text: #1d2b2a; --muted: #5d6f6d;
+    --line: #d5dedc; --accent: #0f766e; --on-accent: #ffffff; --danger: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111918; --card: #1a2524; --text: #e4eceb; --muted: #9aacaa;
+      --line: #2e3d3b; --accent: #5eead4; --on-accent: #0b2522; --danger: #ff9b90;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 16px; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  main {
+    max-width: 520px; margin: 0 auto; padding: 24px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  }
+  h1 { margin: 0; font-size: 1.5rem; }
+  #status { margin: 4px 0 20px; color: var(--muted); font-size: .9rem; }
+  form { display: flex; gap: 8px; }
+  input[type="text"] {
+    flex: 1; min-width: 0; padding: 10px 12px; font: inherit; color: inherit;
+    background: transparent; border: 1px solid var(--muted); border-radius: 8px;
+  }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 8px; }
+  form button { padding: 10px 18px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ul { list-style: none; margin: 16px 0 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+  label { flex: 1; min-width: 0; display: flex; gap: 12px; padding: 12px 0; cursor: pointer; }
+  label span { overflow-wrap: anywhere; }
+  input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+  li.done span { text-decoration: line-through; color: var(--muted); }
+  .delete { padding: 6px 10px; background: transparent; color: var(--danger); font-size: .9rem; }
+  .delete:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Daftar Tugas</h1>
+  <p id="status" aria-live="polite"></p>
+  <form id="form">
+    <input type="text" id="input" placeholder="Tulis tugas baru" aria-label="Tugas baru" maxlength="200" autocomplete="off" autofocus>
+    <button type="submit">Tambah</button>
+  </form>
+  <ul id="list"></ul>
+</main>
+
+<script>
+  const STORAGE_KEY = 'todo-list';
+  const form = document.getElementById('form');
+  const input = document.getElementById('input');
+  const list = document.getElementById('list');
+  const statusText = document.getElementById('status');
+
+  let tasks = load(); // [{ text: string, done: boolean }]
+
+  function load() {
+    try {
+      const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return []; // data rusak atau localStorage diblokir
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Dipanggil setiap kali data berubah: simpan, lalu gambar ulang.
+  function update() {
+    const saved = save();
+    render();
+    if (!saved) statusText.textContent += ' (gagal menyimpan di browser ini)';
+  }
+
+  function render() {
+    list.replaceChildren(...tasks.map(createItem));
+    const remaining = tasks.filter(t => !t.done).length;
+    statusText.textContent =
+      tasks.length === 0 ? 'Belum ada tugas. Tambahkan yang pertama.' :
+      remaining === 0 ? 'Semua tugas selesai.' :
+      `${remaining} dari ${tasks.length} tugas belum selesai`;
+  }
+
+  function createItem(task, index) {
+    const li = document.createElement('li');
+    li.classList.toggle('done', task.done);
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = task.done;
+    checkbox.addEventListener('change', () => {
+      task.done = checkbox.checked;
+      update();
+      list.children[index].querySelector('input').focus();
+    });
+
+    const text = document.createElement('span');
+    text.textContent = task.text; // textContent: input pengguna tidak dibaca sebagai HTML
+
+    const label = document.createElement('label');
+    label.append(checkbox, text);
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'delete';
+    del.textContent = 'Hapus';
+    del.setAttribute('aria-label', `Hapus tugas: ${task.text}`);
+    del.addEventListener('click', () => {
+      tasks = tasks.filter(t => t !== task);
+      update();
+      input.focus();
+    });
+
+    li.append(label, del);
+    return li;
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    tasks.push({ text, done: false });
+    input.value = '';
+    update();
+    input.focus();
+  });
+
+  render();
+</script>
+</body>
+</html>
